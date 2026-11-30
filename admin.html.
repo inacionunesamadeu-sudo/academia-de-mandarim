@@ -1,0 +1,103 @@
+here
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Administração - Academia de Mandarim</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f4f8;font-family:Arial,sans-serif;color:#182238}
+header{background:#102b50;color:white;padding:22px;text-align:center}
+main{max-width:650px;margin:25px auto;padding:16px}
+.card{background:white;padding:22px;border-radius:12px;margin-bottom:18px;box-shadow:0 3px 12px #0001}
+input,button{width:100%;padding:13px;margin:8px 0;border-radius:7px;font-size:16px}
+input{border:1px solid #bbb}
+button{border:0;background:#1456a0;color:white;font-weight:bold}
+button:disabled{opacity:.6}
+.hidden{display:none}
+#mensagem{padding:10px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<header>
+<h2>🎓 Academia de Mandarim</h2>
+<p>Painel do Professor Inácio</p>
+</header>
+
+<main>
+<section class="card" id="login">
+<h3>Entrar como administrador</h3>
+<input id="email" type="email" placeholder="E-mail do administrador">
+<input id="password" type="password" placeholder="Palavra-passe">
+<button id="entrar">Entrar</button>
+<p id="mensagem"></p>
+</section>
+
+<section class="card hidden" id="painel">
+<h3>Bem-vindo, Professor!</h3>
+<p>O acesso de administrador foi confirmado.</p>
+<p>Academia de Mandarim Moçambique</p>
+<button id="sair">Terminar sessão</button>
+</section>
+</main>
+
+<script type="module">
+import { createClient } from
+'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
+
+const SUPABASE_URL = 'https://mkljqycftcboswqkhlrx.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_YdnhRvBGS8oqLAcBXyroEg_PhnjAsV5';
+
+const supabase = createClient(SUPABASE_URL, SUPABASE_KEY);
+
+const login = document.getElementById('login');
+const painel = document.getElementById('painel');
+const mensagem = document.getElementById('mensagem');
+
+document.getElementById('entrar').onclick = async () => {
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
+
+  if (!email || !password) {
+    mensagem.textContent = 'Preencha o e-mail e a palavra-passe.';
+    return;
+  }
+
+  mensagem.textContent = 'A verificar acesso...';
+
+  const { data, error } = await supabase.auth.signInWithPassword({
+    email,
+    password
+  });
+
+  if (error) {
+    mensagem.textContent = 'Erro: ' + error.message;
+    return;
+  }
+
+  const { data: admin, error: adminError } = await supabase
+    .from('admins')
+    .select('user_id')
+    .eq('user_id', data.user.id)
+    .maybeSingle();
+
+  if (adminError || !admin) {
+    await supabase.auth.signOut();
+    mensagem.textContent = 'Esta conta não tem autorização de administrador.';
+    return;
+  }
+
+  login.classList.add('hidden');
+  painel.classList.remove('hidden');
+};
+
+document.getElementById('sair').onclick = async () => {
+  await supabase.auth.signOut();
+  painel.classList.add('hidden');
+  login.classList.remove('hidden');
+  mensagem.textContent = 'Sessão terminada.';
+};
+</script>
+</body>
+</html>
