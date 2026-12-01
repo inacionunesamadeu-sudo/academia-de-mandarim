@@ -13,6 +13,7 @@ main{max-width:600px;margin:25px auto;padding:15px}
 input,button{width:100%;padding:14px;margin:8px 0;box-sizing:border-box;font-size:16px}
 input{border:1px solid #bbb;border-radius:7px}
 button{background:#1456a0;color:white;border:0;border-radius:7px;font-weight:bold}
+#mensagem{overflow-wrap:anywhere}
 .hidden{display:none}
 </style>
 </head>
@@ -21,74 +22,100 @@ button{background:#1456a0;color:white;border:0;border-radius:7px;font-weight:bol
 <h2>🎓 Academia de Mandarim</h2>
 <p>Painel do Professor Inácio</p>
 </header>
+
 <main>
 <div class="card" id="login">
 <h3>Entrar como administrador</h3>
 <input id="email" type="email" placeholder="E-mail">
 <input id="password" type="password" placeholder="Palavra-passe">
-<button id="entrar">Entrar</button>
+<button type="button" id="entrar">ENTRAR</button>
 <p id="mensagem"></p>
 </div>
+
 <div class="card hidden" id="painel">
 <h3>Bem-vindo, Professor Inácio!</h3>
 <p>Autorização de administrador confirmada.</p>
 <p>Academia de Mandarim Moçambique</p>
-<button id="sair">Terminar sessão</button>
+<button type="button" id="sair">Terminar sessão</button>
 </div>
 </main>
-<script type="module">
-import { createClient } from 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm';
 
-const supabase = createClient(
-'https://mkljqycftcboswqkhlrx.supabase.co',
-'sb_publishable_YdnhRvBGS8oqLAcBXyroEg_PhnjAsV5'
-);
+<script>
+const URL_SUPABASE = 'https://mkljqycftcboswqkhlrx.supabase.co';
+const CHAVE_PUBLICA = 'sb_publishable_YdnhRvBGS8oqLAcBXyroEg_PhnjAsV5';
 
-const login = document.getElementById('login');
-const painel = document.getElementById('painel');
 const mensagem = document.getElementById('mensagem');
+const botao = document.getElementById('entrar');
 
-document.getElementById('entrar').onclick = async () => {
- const email = document.getElementById('email').value.trim();
- const password = document.getElementById('password').value;
+botao.addEventListener('click', async function() {
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('password').value;
 
- if (!email || !password) {
-   mensagem.textContent = 'Preencha os dois campos.';
-   return;
- }
+  if (!email || !password) {
+    mensagem.textContent = 'Preencha o e-mail e a palavra-passe.';
+    return;
+  }
 
- mensagem.textContent = 'A verificar...';
+  botao.disabled = true;
+  mensagem.textContent = 'A verificar acesso...';
 
- const {data,error} = await supabase.auth.signInWithPassword({email,password});
+  try {
+    const resposta = await fetch(
+      URL_SUPABASE + '/auth/v1/token?grant_type=password',
+      {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'apikey': CHAVE_PUBLICA
+        },
+        body: JSON.stringify({email, password})
+      }
+    );
 
- if(error) {
-   mensagem.textContent = 'Erro: ' + error.message;
-   return;
- }
+    const dados = await resposta.json();
 
- const {data:admin,error:adminError} = await supabase
- .from('admins')
- .select('user_id')
- .eq('user_id',data.user.id)
- .maybeSingle();
+    if (!resposta.ok) {
+      throw new Error(dados.msg || dados.message || 'E-mail ou palavra-passe incorretos.');
+    }
 
- if(adminError || !admin) {
-   await supabase.auth.signOut();
-   mensagem.textContent = 'Conta sem autorização de administrador.';
-   return;
- }
+    const verificacao = await fetch(
+      URL_SUPABASE + '/rest/v1/admins?select=user_id&user_id=eq.' +
+      encodeURIComponent(dados.user.id),
+      {
+        headers: {
+          'apikey': CHAVE_PUBLICA,
+          'Authorization': 'Bearer ' + dados.access_token
+        }
+      }
+    );
 
- login.classList.add('hidden');
- painel.classList.remove('hidden');
-};
+    if (!verificacao.ok) {
+      throw new Error('Não foi possível verificar a autorização. Verifique as políticas da tabela admins.');
+    }
 
-document.getElementById('sair').onclick = async () => {
- await supabase.auth.signOut();
- painel.classList.add('hidden');
- login.classList.remove('hidden');
- mensagem.textContent = 'Sessão terminada.';
-};
+    const administradores = await verificacao.json();
+
+    if (!administradores || administradores.length === 0) {
+      throw new Error('Esta conta não está autorizada como administradora.');
+    }
+
+    document.getElementById('login').classList.add('hidden');
+    document.getElementById('painel').classList.remove('hidden');
+    mensagem.textContent = '';
+
+  } catch (erro) {
+    mensagem.textContent = 'Erro: ' + erro.message;
+  } finally {
+    botao.disabled = false;
+  }
+});
+
+document.getElementById('sair').addEventListener('click', function() {
+  document.getElementById('painel').classList.add('hidden');
+  document.getElementById('login').classList.remove('hidden');
+  document.getElementById('password').value = '';
+  mensagem.textContent = 'Sessão terminada.';
+});
 </script>
 </body>
 </html>
-￼Enter
