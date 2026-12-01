@@ -89,10 +89,10 @@ botao.addEventListener('click', async function() {
       }
     );
 
-    if (!verificacao.ok) {
-      throw new Error('Não foi possível verificar a autorização. Verifique as políticas da tabela admins.');
-    }
-
+   if (!verificacao.ok) {
+  const detalhe = await verificacao.text();
+  throw new Error('Supabase (' + verificacao.status + '): ' + detalhe);
+}
     const administradores = await verificacao.json();
 
     if (!administradores || administradores.length === 0) {
