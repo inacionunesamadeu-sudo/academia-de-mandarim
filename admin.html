@@ -116,9 +116,9 @@ th{background:#f5f7fa}
         <p class="muted">Escolha o estudante e o plano. O código será mostrado uma única vez; a base de dados guarda apenas o hash. A licença ficará à espera de activação na aplicação.</p>
         <select id="alunoLicenca"><option value="">Escolha o estudante</option></select>
         <select id="planoLicenca">
-          <option value="semanal">Semanal — 100 MT / 7 dias</option>
-          <option value="mensal">Mensal — 400 MT / 30 dias</option>
-          <option value="anual">Anual — 4.800 MT / 365 dias</option>
+          <option value="weekly">Semanal — 100 MT / 7 dias</option>
+          <option value="monthly">Mensal — 400 MT / 30 dias</option>
+          <option value="annual">Anual — 4.800 MT / 365 dias</option>
         </select>
         <button type="button" id="criarLicenca">GERAR CÓDIGO DE LICENÇA</button>
         <p id="msgLicenca" role="status"></p>
@@ -346,13 +346,16 @@ async function hashCodigo(codigo) {
   const hash = await crypto.subtle.digest('SHA-256', bytes);
   return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2,'0')).join('');
 }
+function nomePlano(plan) {
+  return plan === 'weekly' ? 'Semanal' : plan === 'monthly' ? 'Mensal' : plan === 'annual' ? 'Anual' : plan;
+}
 $('criarLicenca').addEventListener('click', async () => {
   const student_id = $('alunoLicenca').value;
   const plan = $('planoLicenca').value;
   if (!student_id) { $('msgLicenca').textContent = 'Escolha um estudante.'; return; }
   const aluno = estudantesCache.find(a => a.id === student_id);
   if (!aluno) { $('msgLicenca').textContent = 'Actualize a lista de estudantes e tente novamente.'; return; }
-  if (!confirm('Emitir uma licença ' + plan + ' para ' + aluno.full_name + '?')) return;
+  if (!confirm('Emitir uma licença ' + nomePlano(plan).toLowerCase() + ' para ' + aluno.full_name + '?')) return;
   $('criarLicenca').disabled = true;
   $('msgLicenca').textContent = 'A gerar código seguro...';
   $('codigoGerado').classList.add('hidden');
@@ -407,7 +410,7 @@ async function carregarLicencas() {
       }
       const criada = l.created_at ? new Date(l.created_at).toLocaleDateString('pt-MZ') : '—';
       const acao = l.revoked_at ? '—' : `<button class="small danger" type="button" data-revogar="${escapar(l.id)}">Revogar</button>`;
-      return `<tr><td>${escapar(nome)}</td><td>${escapar(l.plan)}</td><td class="status ${classe}">${escapar(estado)}</td><td>${criada}</td><td>${acao}</td></tr>`;
+      return `<tr><td>${escapar(nome)}</td><td>${escapar(nomePlano(l.plan))}</td><td class="status ${classe}">${escapar(estado)}</td><td>${criada}</td><td>${acao}</td></tr>`;
     }).join('');
     $('listaLicencas').querySelectorAll('[data-revogar]').forEach(b => b.addEventListener('click', () => revogarLicenca(b.dataset.revogar)));
   } catch (erro) {
