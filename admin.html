@@ -29,7 +29,9 @@ th{background:#f5f7fa}
 .muted{color:#64748b;font-size:14px}
 #mensagem,#msgAluno,#msgPagamento,#msgLicenca{overflow-wrap:anywhere}
 .status{font-weight:bold}
-.pending{color:#a15c00}.confirmed{color:#16803c}.rejected{color:#b42318}
+.pending{color:#a15c00}
+.confirmed,.active{color:#16803c}
+.rejected,.expired,.revoked{color:#b42318}
 .codebox{padding:14px;background:#eef5ff;border:1px solid #b8d4f5;border-radius:8px;overflow-wrap:anywhere;font-weight:bold;letter-spacing:1px}
 @media(max-width:520px){.card{padding:14px}th,td{padding:8px 5px;font-size:13px}}
 </style>
@@ -346,26 +348,27 @@ async function hashCodigo(codigo) {
 }
 $('criarLicenca').addEventListener('click', async () => {
   const student_id = $('alunoLicenca').value;
-  const plan = $('planoLicenca').value;
+  const plano = $('planoLicenca').value;
   if (!student_id) { $('msgLicenca').textContent = 'Escolha um estudante.'; return; }
   const aluno = estudantesCache.find(a => a.id === student_id);
   if (!aluno) { $('msgLicenca').textContent = 'Actualize a lista de estudantes e tente novamente.'; return; }
-  if (!confirm('Emitir uma licença ' + plan + ' para ' + aluno.full_name + '?')) return;
+  if (!confirm('Emitir uma licença ' + plano + ' para ' + aluno.full_name + '?')) return;
   $('criarLicenca').disabled = true;
   $('msgLicenca').textContent = 'A gerar código seguro...';
   $('codigoGerado').classList.add('hidden');
+  ultimoCodigoGerado = '';
   try {
     const codigo = gerarCodigo();
-    const code_hash = await hashCodigo(codigo);
+    const codigo_hash = await hashCodigo(codigo);
     await pedidoSupabase('/rest/v1/licenses', {
       method:'POST',
       headers:{'Prefer':'return=minimal'},
-      body:JSON.stringify({student_id,plan,code_hash})
+      body:JSON.stringify({student_id,plano,codigo_hash})
     });
     ultimoCodigoGerado = codigo;
     $('codigoVisivel').textContent = codigo;
     $('codigoGerado').classList.remove('hidden');
-    $('msgLicenca').textContent = 'Licença emitida. Entregue o código ao estudante e guarde uma cópia segura.';
+    $('msgLicenca').textContent = 'Licença emitida. Entregue o código ao estudante e guarde-o em segurança.';
     await carregarLicencas();
   } catch (erro) {
     $('msgLicenca').textContent = 'Erro ao emitir licença: ' + erro.message;
@@ -383,7 +386,7 @@ $('copiarCodigo').addEventListener('click', async () => {
 async function carregarLicencas() {
   $('listaLicencas').innerHTML = '<tr><td colspan="5">A carregar...</td></tr>';
   try {
-    const licencas = await pedidoSupabase('/rest/v1/licenses?select=id,student_id,plan,starts_at,expires_at,activated_at,revoked_at,created_at,students(full_name)&order=created_at.desc');
+    const licencas = await pedidoSupabase('/rest/v1/licenses?select=id,student_id,plano,comeca_em,expira_em,ativado_em,revogado_no,criado_em,students(full_name)&order=criado_em.desc');
     if (!licencas.length) {
       $('listaLicencas').innerHTML = '<tr><td colspan="5">Ainda não há licenças emitidas.</td></tr>';
       return;
@@ -391,11 +394,20 @@ async function carregarLicencas() {
     $('listaLicencas').innerHTML = licencas.map(l => {
       const nome = l.students && l.students.full_name ? l.students.full_name : 'Estudante';
       let estado = 'Aguardando activação';
-      if (l.revoked_at) estado = 'Revogada';
-      else if (l.activated_at) estado = 'Activada';
-      const criada = l.created_at ? new Date(l.created_at).toLocaleDateString('pt-MZ') : '—';
-      const acao = l.revoked_at ? '—' : `<button class="small danger" type="button" data-revogar="${escapar(l.id)}">Revogar</button>`;
-      return `<tr><td>${escapar(nome)}</td><td>${escapar(l.plan)}</td><td>${escapar(estado)}</td><td>${criada}</td><td>${acao}</td></tr>`;
+      let classe = 'pending';
+      if (l.revogado_no) {
+        estado = 'Revogada';
+        classe = 'revoked';
+      } else if (l.expira_em && new Date(l.expira_em).getTime() <= Date.now()) {
+        estado = 'Expirada';
+        classe = 'expired';
+      } else if (l.ativado_em) {
+        estado = 'Activa';
+        classe = 'active';
+      }
+      const criada = l.criado_em ? new Date(l.criado_em).toLocaleDateString('pt-MZ') : '—';
+      const acao = l.revogado_no ? '—' : `<button class="small danger" type="button" data-revogar="${escapar(l.id)}">Revogar</button>`;
+      return `<tr><td>${escapar(nome)}</td><td>${escapar(l.plano)}</td><td class="status ${classe}">${escapar(estado)}</td><td>${criada}</td><td>${acao}</td></tr>`;
     }).join('');
     $('listaLicencas').querySelectorAll('[data-revogar]').forEach(b => b.addEventListener('click', () => revogarLicenca(b.dataset.revogar)));
   } catch (erro) {
@@ -408,7 +420,7 @@ async function revogarLicenca(id) {
     await pedidoSupabase('/rest/v1/licenses?id=eq.' + encodeURIComponent(id), {
       method:'PATCH',
       headers:{'Prefer':'return=minimal'},
-      body:JSON.stringify({revoked_at:new Date().toISOString()})
+      body:JSON.stringify({revogado_no:new Date().toISOString()})
     });
     await carregarLicencas();
     $('msgLicenca').textContent = 'Licença revogada.';
