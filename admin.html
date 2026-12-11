@@ -9,7 +9,7 @@
 body{font-family:Arial,sans-serif;background:#f1f4f8;margin:0;color:#172b45}
 header{background:#102b50;color:#fff;text-align:center;padding:20px 14px}
 header h2{margin:0 0 6px}
-main{max-width:850px;margin:22px auto;padding:0 14px}
+main{max-width:950px;margin:22px auto;padding:0 14px}
 .card{background:#fff;padding:18px;border-radius:12px;margin:0 0 16px;box-shadow:0 2px 9px #102b5010}
 .hidden{display:none!important}
 input,select,button{width:100%;padding:13px;margin:7px 0;font-size:16px;border-radius:7px}
@@ -27,9 +27,10 @@ th,td{text-align:left;padding:10px 7px;border-bottom:1px solid #e5eaf0;vertical-
 th{background:#f5f7fa}
 .table-wrap{overflow-x:auto}
 .muted{color:#64748b;font-size:14px}
-#mensagem,#msgAluno,#msgPagamento{overflow-wrap:anywhere}
+#mensagem,#msgAluno,#msgPagamento,#msgLicenca{overflow-wrap:anywhere}
 .status{font-weight:bold}
 .pending{color:#a15c00}.confirmed{color:#16803c}.rejected{color:#b42318}
+.codebox{padding:14px;background:#eef5ff;border:1px solid #b8d4f5;border-radius:8px;overflow-wrap:anywhere;font-weight:bold;letter-spacing:1px}
 @media(max-width:520px){.card{padding:14px}th,td{padding:8px 5px;font-size:13px}}
 </style>
 </head>
@@ -54,6 +55,7 @@ th{background:#f5f7fa}
       <div class="tabs">
         <button type="button" data-tab="alunos">Estudantes</button>
         <button type="button" data-tab="pagamentos">Pagamentos</button>
+        <button type="button" data-tab="licencas">Licenças</button>
         <button type="button" class="secondary" id="sair">Terminar sessão</button>
       </div>
     </div>
@@ -105,6 +107,37 @@ th{background:#f5f7fa}
         </div>
       </div>
     </section>
+
+    <section id="aba-licencas" class="hidden">
+      <div class="card">
+        <h3>Emitir código de licença</h3>
+        <p class="muted">Escolha o estudante e o plano. O código será mostrado uma única vez; a base de dados guarda apenas o hash. A licença ficará à espera de activação na aplicação.</p>
+        <select id="alunoLicenca"><option value="">Escolha o estudante</option></select>
+        <select id="planoLicenca">
+          <option value="semanal">Semanal — 100 MT / 7 dias</option>
+          <option value="mensal">Mensal — 400 MT / 30 dias</option>
+          <option value="anual">Anual — 4.800 MT / 365 dias</option>
+        </select>
+        <button type="button" id="criarLicenca">GERAR CÓDIGO DE LICENÇA</button>
+        <p id="msgLicenca" role="status"></p>
+        <div id="codigoGerado" class="hidden">
+          <p><strong>Guarde este código e envie-o ao estudante:</strong></p>
+          <div class="codebox" id="codigoVisivel"></div>
+          <button type="button" class="secondary" id="copiarCodigo">COPIAR CÓDIGO</button>
+          <p class="muted">Por segurança, este código não poderá ser consultado novamente nesta página.</p>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Licenças emitidas</h3>
+        <button type="button" class="secondary" id="atualizarLicencas">Atualizar licenças</button>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Estudante</th><th>Plano</th><th>Estado</th><th>Criada em</th><th>Acção</th></tr></thead>
+            <tbody id="listaLicencas"><tr><td colspan="5">A carregar...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
   </section>
 </main>
 
@@ -113,6 +146,7 @@ const URL_SUPABASE = 'https://mkljqycftcboswqkhlrx.supabase.co';
 const CHAVE_PUBLICA = 'sb_publishable_YdnhRvBGS8oqLAcBXyroEg_PhnjAsV5';
 let tokenAdmin = '';
 let estudantesCache = [];
+let ultimoCodigoGerado = '';
 
 const $ = id => document.getElementById(id);
 function escapar(valor) {
@@ -162,6 +196,7 @@ $('entrar').addEventListener('click', async () => {
     $('mensagem').textContent = '';
     await carregarAlunos();
     await carregarPagamentos();
+    await carregarLicencas();
   } catch (erro) {
     tokenAdmin = '';
     $('mensagem').textContent = 'Erro: ' + erro.message;
@@ -176,6 +211,7 @@ document.querySelectorAll('[data-tab]').forEach(botao => {
 function mostrarAba(aba) {
   $('aba-alunos').classList.toggle('hidden', aba !== 'alunos');
   $('aba-pagamentos').classList.toggle('hidden', aba !== 'pagamentos');
+  $('aba-licencas').classList.toggle('hidden', aba !== 'licencas');
 }
 $('sair').addEventListener('click', () => {
   tokenAdmin = '';
@@ -201,6 +237,10 @@ async function carregarAlunos() {
     $('alunoPagamento').innerHTML = '<option value="">Escolha o estudante</option>' +
       estudantesCache.map(a => `<option value="${escapar(a.id)}">${escapar(a.full_name)}</option>`).join('');
     if (atual) $('alunoPagamento').value = atual;
+    const atualLicenca = $('alunoLicenca').value;
+    $('alunoLicenca').innerHTML = '<option value="">Escolha o estudante</option>' +
+      estudantesCache.map(a => `<option value="${escapar(a.id)}">${escapar(a.full_name)}</option>`).join('');
+    if (atualLicenca) $('alunoLicenca').value = atualLicenca;
   } catch (erro) {
     $('listaAlunos').innerHTML = `<tr><td colspan="3">${escapar(erro.message)}</td></tr>`;
   }
@@ -289,6 +329,92 @@ $('guardarPagamento').addEventListener('click', async () => {
   finally { $('guardarPagamento').disabled = false; }
 });
 $('atualizarPagamentos').addEventListener('click', carregarPagamentos);
+
+function gerarCodigo() {
+  const bytes = new Uint8Array(12);
+  crypto.getRandomValues(bytes);
+  const alfabeto = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let codigo = '';
+  for (let i=0;i<bytes.length;i++) codigo += alfabeto[bytes[i] % alfabeto.length];
+  return 'ADM-' + codigo.match(/.{1,4}/g).join('-');
+}
+async function hashCodigo(codigo) {
+  if (!window.crypto || !crypto.subtle) throw new Error('O navegador não permite gerar o hash seguro. Abra o painel pelo endereço HTTPS do GitHub Pages.');
+  const bytes = new TextEncoder().encode(codigo);
+  const hash = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(hash)).map(b => b.toString(16).padStart(2,'0')).join('');
+}
+$('criarLicenca').addEventListener('click', async () => {
+  const student_id = $('alunoLicenca').value;
+  const plan = $('planoLicenca').value;
+  if (!student_id) { $('msgLicenca').textContent = 'Escolha um estudante.'; return; }
+  const aluno = estudantesCache.find(a => a.id === student_id);
+  if (!aluno) { $('msgLicenca').textContent = 'Actualize a lista de estudantes e tente novamente.'; return; }
+  if (!confirm('Emitir uma licença ' + plan + ' para ' + aluno.full_name + '?')) return;
+  $('criarLicenca').disabled = true;
+  $('msgLicenca').textContent = 'A gerar código seguro...';
+  $('codigoGerado').classList.add('hidden');
+  try {
+    const codigo = gerarCodigo();
+    const code_hash = await hashCodigo(codigo);
+    await pedidoSupabase('/rest/v1/licenses', {
+      method:'POST',
+      headers:{'Prefer':'return=minimal'},
+      body:JSON.stringify({student_id,plan,code_hash})
+    });
+    ultimoCodigoGerado = codigo;
+    $('codigoVisivel').textContent = codigo;
+    $('codigoGerado').classList.remove('hidden');
+    $('msgLicenca').textContent = 'Licença emitida. Entregue o código ao estudante e guarde uma cópia segura.';
+    await carregarLicencas();
+  } catch (erro) {
+    $('msgLicenca').textContent = 'Erro ao emitir licença: ' + erro.message;
+  } finally { $('criarLicenca').disabled = false; }
+});
+$('copiarCodigo').addEventListener('click', async () => {
+  if (!ultimoCodigoGerado) return;
+  try {
+    await navigator.clipboard.writeText(ultimoCodigoGerado);
+    $('msgLicenca').textContent = 'Código copiado.';
+  } catch (_) {
+    $('msgLicenca').textContent = 'Não foi possível copiar automaticamente. Seleccione e copie o código apresentado.';
+  }
+});
+async function carregarLicencas() {
+  $('listaLicencas').innerHTML = '<tr><td colspan="5">A carregar...</td></tr>';
+  try {
+    const licencas = await pedidoSupabase('/rest/v1/licenses?select=id,student_id,plan,starts_at,expires_at,activated_at,revoked_at,created_at,students(full_name)&order=created_at.desc');
+    if (!licencas.length) {
+      $('listaLicencas').innerHTML = '<tr><td colspan="5">Ainda não há licenças emitidas.</td></tr>';
+      return;
+    }
+    $('listaLicencas').innerHTML = licencas.map(l => {
+      const nome = l.students && l.students.full_name ? l.students.full_name : 'Estudante';
+      let estado = 'Aguardando activação';
+      if (l.revoked_at) estado = 'Revogada';
+      else if (l.activated_at) estado = 'Activada';
+      const criada = l.created_at ? new Date(l.created_at).toLocaleDateString('pt-MZ') : '—';
+      const acao = l.revoked_at ? '—' : `<button class="small danger" type="button" data-revogar="${escapar(l.id)}">Revogar</button>`;
+      return `<tr><td>${escapar(nome)}</td><td>${escapar(l.plan)}</td><td>${escapar(estado)}</td><td>${criada}</td><td>${acao}</td></tr>`;
+    }).join('');
+    $('listaLicencas').querySelectorAll('[data-revogar]').forEach(b => b.addEventListener('click', () => revogarLicenca(b.dataset.revogar)));
+  } catch (erro) {
+    $('listaLicencas').innerHTML = `<tr><td colspan="5">${escapar(erro.message)}</td></tr>`;
+  }
+}
+async function revogarLicenca(id) {
+  if (!confirm('Revogar esta licença? O código deixará de poder ser utilizado quando a validação estiver ligada à aplicação.')) return;
+  try {
+    await pedidoSupabase('/rest/v1/licenses?id=eq.' + encodeURIComponent(id), {
+      method:'PATCH',
+      headers:{'Prefer':'return=minimal'},
+      body:JSON.stringify({revoked_at:new Date().toISOString()})
+    });
+    await carregarLicencas();
+    $('msgLicenca').textContent = 'Licença revogada.';
+  } catch (erro) { alert('Não foi possível revogar: ' + erro.message); }
+}
+$('atualizarLicencas').addEventListener('click', carregarLicencas);
 </script>
 </body>
 </html>
