@@ -134,7 +134,7 @@ th{background:#f5f7fa}
         <button type="button" class="secondary" id="atualizarLicencas">Atualizar licenças</button>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Estudante</th><th>Plano</th><th>Estado</th><th>Criada em</th><th>Acção</th></tr></thead>
+            <thead><tr><th>Estudante</th><th>Plano</th><th>Estado</th><th>Criada em</th><th>Ação</th></tr></thead>
             <tbody id="listaLicencas"><tr><td colspan="5">A carregar...</td></tr></tbody>
           </table>
         </div>
@@ -348,22 +348,22 @@ async function hashCodigo(codigo) {
 }
 $('criarLicenca').addEventListener('click', async () => {
   const student_id = $('alunoLicenca').value;
-  const plano = $('planoLicenca').value;
+  const plan = $('planoLicenca').value;
   if (!student_id) { $('msgLicenca').textContent = 'Escolha um estudante.'; return; }
   const aluno = estudantesCache.find(a => a.id === student_id);
   if (!aluno) { $('msgLicenca').textContent = 'Actualize a lista de estudantes e tente novamente.'; return; }
-  if (!confirm('Emitir uma licença ' + plano + ' para ' + aluno.full_name + '?')) return;
+  if (!confirm('Emitir uma licença ' + plan + ' para ' + aluno.full_name + '?')) return;
   $('criarLicenca').disabled = true;
   $('msgLicenca').textContent = 'A gerar código seguro...';
   $('codigoGerado').classList.add('hidden');
   ultimoCodigoGerado = '';
   try {
     const codigo = gerarCodigo();
-    const codigo_hash = await hashCodigo(codigo);
+    const code_hash = await hashCodigo(codigo);
     await pedidoSupabase('/rest/v1/licenses', {
       method:'POST',
       headers:{'Prefer':'return=minimal'},
-      body:JSON.stringify({student_id,plano,codigo_hash})
+      body:JSON.stringify({student_id,plan,code_hash})
     });
     ultimoCodigoGerado = codigo;
     $('codigoVisivel').textContent = codigo;
@@ -386,7 +386,7 @@ $('copiarCodigo').addEventListener('click', async () => {
 async function carregarLicencas() {
   $('listaLicencas').innerHTML = '<tr><td colspan="5">A carregar...</td></tr>';
   try {
-    const licencas = await pedidoSupabase('/rest/v1/licenses?select=id,student_id,plano,comeca_em,expira_em,ativado_em,revogado_no,criado_em,students(full_name)&order=criado_em.desc');
+    const licencas = await pedidoSupabase('/rest/v1/licenses?select=id,student_id,plan,starts_at,expires_at,activated_at,revoked_at,created_at,students(full_name)&order=created_at.desc');
     if (!licencas.length) {
       $('listaLicencas').innerHTML = '<tr><td colspan="5">Ainda não há licenças emitidas.</td></tr>';
       return;
@@ -395,19 +395,19 @@ async function carregarLicencas() {
       const nome = l.students && l.students.full_name ? l.students.full_name : 'Estudante';
       let estado = 'Aguardando activação';
       let classe = 'pending';
-      if (l.revogado_no) {
+      if (l.revoked_at) {
         estado = 'Revogada';
         classe = 'revoked';
-      } else if (l.expira_em && new Date(l.expira_em).getTime() <= Date.now()) {
+      } else if (l.expires_at && new Date(l.expires_at).getTime() <= Date.now()) {
         estado = 'Expirada';
         classe = 'expired';
-      } else if (l.ativado_em) {
+      } else if (l.activated_at) {
         estado = 'Activa';
         classe = 'active';
       }
-      const criada = l.criado_em ? new Date(l.criado_em).toLocaleDateString('pt-MZ') : '—';
-      const acao = l.revogado_no ? '—' : `<button class="small danger" type="button" data-revogar="${escapar(l.id)}">Revogar</button>`;
-      return `<tr><td>${escapar(nome)}</td><td>${escapar(l.plano)}</td><td class="status ${classe}">${escapar(estado)}</td><td>${criada}</td><td>${acao}</td></tr>`;
+      const criada = l.created_at ? new Date(l.created_at).toLocaleDateString('pt-MZ') : '—';
+      const acao = l.revoked_at ? '—' : `<button class="small danger" type="button" data-revogar="${escapar(l.id)}">Revogar</button>`;
+      return `<tr><td>${escapar(nome)}</td><td>${escapar(l.plan)}</td><td class="status ${classe}">${escapar(estado)}</td><td>${criada}</td><td>${acao}</td></tr>`;
     }).join('');
     $('listaLicencas').querySelectorAll('[data-revogar]').forEach(b => b.addEventListener('click', () => revogarLicenca(b.dataset.revogar)));
   } catch (erro) {
@@ -420,7 +420,7 @@ async function revogarLicenca(id) {
     await pedidoSupabase('/rest/v1/licenses?id=eq.' + encodeURIComponent(id), {
       method:'PATCH',
       headers:{'Prefer':'return=minimal'},
-      body:JSON.stringify({revogado_no:new Date().toISOString()})
+      body:JSON.stringify({revoked_at:new Date().toISOString()})
     });
     await carregarLicencas();
     $('msgLicenca').textContent = 'Licença revogada.';
