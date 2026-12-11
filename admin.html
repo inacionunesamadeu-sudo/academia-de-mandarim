@@ -1,121 +1,294 @@
-
 <!DOCTYPE html>
 <html lang="pt">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Painel Administrativo</title>
+<title>Academia de Mandarim - Administração</title>
 <style>
-body{font-family:Arial;background:#f1f4f8;margin:0;color:#172b45}
-header{background:#102b50;color:white;text-align:center;padding:22px}
-main{max-width:600px;margin:25px auto;padding:15px}
-.card{background:white;padding:22px;border-radius:12px}
-input,button{width:100%;padding:14px;margin:8px 0;box-sizing:border-box;font-size:16px}
-input{border:1px solid #bbb;border-radius:7px}
-button{background:#1456a0;color:white;border:0;border-radius:7px;font-weight:bold}
-#mensagem{overflow-wrap:anywhere}
-.hidden{display:none}
+*{box-sizing:border-box}
+body{font-family:Arial,sans-serif;background:#f1f4f8;margin:0;color:#172b45}
+header{background:#102b50;color:#fff;text-align:center;padding:20px 14px}
+header h2{margin:0 0 6px}
+main{max-width:850px;margin:22px auto;padding:0 14px}
+.card{background:#fff;padding:18px;border-radius:12px;margin:0 0 16px;box-shadow:0 2px 9px #102b5010}
+.hidden{display:none!important}
+input,select,button{width:100%;padding:13px;margin:7px 0;font-size:16px;border-radius:7px}
+input,select{border:1px solid #bcc7d4;background:#fff}
+button{background:#1456a0;color:#fff;border:0;font-weight:bold;cursor:pointer}
+button:disabled{opacity:.6}
+button.secondary{background:#536579}
+button.danger{background:#b42318}
+button.small{width:auto;padding:9px 12px;margin:3px;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.tabs button{width:auto;flex:1;min-width:120px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{text-align:left;padding:10px 7px;border-bottom:1px solid #e5eaf0;vertical-align:top}
+th{background:#f5f7fa}
+.table-wrap{overflow-x:auto}
+.muted{color:#64748b;font-size:14px}
+#mensagem,#msgAluno,#msgPagamento{overflow-wrap:anywhere}
+.status{font-weight:bold}
+.pending{color:#a15c00}.confirmed{color:#16803c}.rejected{color:#b42318}
+@media(max-width:520px){.card{padding:14px}th,td{padding:8px 5px;font-size:13px}}
 </style>
 </head>
 <body>
 <header>
-<h2>🎓 Academia de Mandarim</h2>
-<p>Painel do Professor Inácio</p>
+  <h2>🎓 Academia de Mandarim Moçambique</h2>
+  <p>Painel do Professor Inácio</p>
 </header>
-
 <main>
-<div class="card" id="login">
-<h3>Entrar como administrador</h3>
-<input id="email" type="email" placeholder="E-mail">
-<input id="password" type="password" placeholder="Palavra-passe">
-<button type="button" id="entrar">ENTRAR</button>
-<p id="mensagem"></p>
-</div>
+  <section class="card" id="login">
+    <h3>Entrar como administrador</h3>
+    <input id="email" type="email" placeholder="E-mail" autocomplete="username">
+    <input id="password" type="password" placeholder="Palavra-passe" autocomplete="current-password">
+    <button type="button" id="entrar">ENTRAR</button>
+    <p id="mensagem" role="status"></p>
+  </section>
 
-<div class="card hidden" id="painel">
-<h3>Bem-vindo, Professor Inácio!</h3>
-<p>Autorização de administrador confirmada.</p>
-<p>Academia de Mandarim Moçambique</p>
-<button type="button" id="sair">Terminar sessão</button>
-</div>
+  <section id="painel" class="hidden">
+    <div class="card">
+      <h3>Bem-vindo, Professor Inácio!</h3>
+      <p>Autorização de administrador confirmada.</p>
+      <div class="tabs">
+        <button type="button" data-tab="alunos">Estudantes</button>
+        <button type="button" data-tab="pagamentos">Pagamentos</button>
+        <button type="button" class="secondary" id="sair">Terminar sessão</button>
+      </div>
+    </div>
+
+    <section id="aba-alunos">
+      <div class="card">
+        <h3>Registar estudante</h3>
+        <input id="nomeAluno" type="text" placeholder="Nome completo">
+        <input id="contactoAluno" type="text" placeholder="Contacto (opcional)">
+        <button type="button" id="guardarAluno">GUARDAR ESTUDANTE</button>
+        <p id="msgAluno" role="status"></p>
+      </div>
+      <div class="card">
+        <h3>Estudantes registados</h3>
+        <button type="button" class="secondary" id="atualizarAlunos">Atualizar lista</button>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Nome</th><th>Contacto</th><th>Registado em</th></tr></thead>
+            <tbody id="listaAlunos"><tr><td colspan="3">A carregar...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="aba-pagamentos" class="hidden">
+      <div class="card">
+        <h3>Registar pagamento recebido</h3>
+        <select id="alunoPagamento"><option value="">Escolha o estudante</option></select>
+        <select id="metodoPagamento">
+          <option value="mpesa">M-Pesa</option>
+          <option value="emola">e-Mola</option>
+          <option value="cash">Dinheiro</option>
+          <option value="other">Outro</option>
+        </select>
+        <input id="valorPagamento" type="number" min="0.01" step="0.01" placeholder="Valor em MT">
+        <input id="referenciaPagamento" type="text" placeholder="Referência da transação (opcional)">
+        <button type="button" id="guardarPagamento">REGISTAR COMO PENDENTE</button>
+        <p class="muted">Depois de conferir o comprovativo, poderá confirmar ou rejeitar o pagamento na lista.</p>
+        <p id="msgPagamento" role="status"></p>
+      </div>
+      <div class="card">
+        <h3>Pagamentos</h3>
+        <button type="button" class="secondary" id="atualizarPagamentos">Atualizar pagamentos</button>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Estudante</th><th>Valor</th><th>Método</th><th>Referência</th><th>Estado</th><th>Ação</th></tr></thead>
+            <tbody id="listaPagamentos"><tr><td colspan="6">A carregar...</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </section>
 </main>
 
 <script>
 const URL_SUPABASE = 'https://mkljqycftcboswqkhlrx.supabase.co';
 const CHAVE_PUBLICA = 'sb_publishable_YdnhRvBGS8oqLAcBXyroEg_PhnjAsV5';
+let tokenAdmin = '';
+let estudantesCache = [];
 
-const mensagem = document.getElementById('mensagem');
-const botao = document.getElementById('entrar');
-
-botao.addEventListener('click', async function() {
-  const email = document.getElementById('email').value.trim();
-  const password = document.getElementById('password').value;
-
-  if (!email || !password) {
-    mensagem.textContent = 'Preencha o e-mail e a palavra-passe.';
-    return;
-  }
-
-  botao.disabled = true;
-  mensagem.textContent = 'A verificar acesso...';
-
-  try {
-    const resposta = await fetch(
-      URL_SUPABASE + '/auth/v1/token?grant_type=password',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'apikey': CHAVE_PUBLICA
-        },
-        body: JSON.stringify({email, password})
-      }
-    );
-
-    const dados = await resposta.json();
-
-    if (!resposta.ok) {
-      throw new Error(dados.msg || dados.message || 'E-mail ou palavra-passe incorretos.');
-    }
-
-    const verificacao = await fetch(
-      URL_SUPABASE + '/rest/v1/admins?select=user_id&user_id=eq.' +
-      encodeURIComponent(dados.user.id),
-      {
-        headers: {
-          'apikey': CHAVE_PUBLICA,
-          'Authorization': 'Bearer ' + dados.access_token
-        }
-      }
-    );
-
-   if (!verificacao.ok) {
-  const detalhe = await verificacao.text();
-  throw new Error('Supabase (' + verificacao.status + '): ' + detalhe);
+const $ = id => document.getElementById(id);
+function escapar(valor) {
+  return String(valor ?? '').replace(/[&<>"']/g, c => ({
+    '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+  })[c]);
 }
-    const administradores = await verificacao.json();
-
-    if (!administradores || administradores.length === 0) {
-      throw new Error('Esta conta não está autorizada como administradora.');
+async function pedidoSupabase(caminho, opcoes={}) {
+  const resposta = await fetch(URL_SUPABASE + caminho, {
+    ...opcoes,
+    headers: {
+      'apikey': CHAVE_PUBLICA,
+      'Authorization': 'Bearer ' + tokenAdmin,
+      'Content-Type': 'application/json',
+      ...(opcoes.headers || {})
     }
+  });
+  const texto = await resposta.text();
+  let dados = null;
+  try { dados = texto ? JSON.parse(texto) : null; } catch (_) { dados = texto; }
+  if (!resposta.ok) {
+    const detalhe = dados && (dados.message || dados.details || dados.hint) || texto || 'Erro desconhecido';
+    throw new Error('Supabase (' + resposta.status + '): ' + detalhe);
+  }
+  return dados;
+}
 
-    document.getElementById('login').classList.add('hidden');
-    document.getElementById('painel').classList.remove('hidden');
-    mensagem.textContent = '';
-
+$('entrar').addEventListener('click', async () => {
+  const email = $('email').value.trim();
+  const password = $('password').value;
+  if (!email || !password) { $('mensagem').textContent = 'Preencha o e-mail e a palavra-passe.'; return; }
+  $('entrar').disabled = true;
+  $('mensagem').textContent = 'A verificar acesso...';
+  try {
+    const resposta = await fetch(URL_SUPABASE + '/auth/v1/token?grant_type=password', {
+      method:'POST',
+      headers:{'Content-Type':'application/json','apikey':CHAVE_PUBLICA},
+      body:JSON.stringify({email,password})
+    });
+    const dados = await resposta.json();
+    if (!resposta.ok) throw new Error(dados.msg || dados.message || 'E-mail ou palavra-passe incorretos.');
+    tokenAdmin = dados.access_token;
+    const admins = await pedidoSupabase('/rest/v1/admins?select=user_id&user_id=eq.' + encodeURIComponent(dados.user.id));
+    if (!admins || admins.length === 0) throw new Error('Esta conta não está autorizada como administradora.');
+    $('login').classList.add('hidden');
+    $('painel').classList.remove('hidden');
+    $('mensagem').textContent = '';
+    await carregarAlunos();
+    await carregarPagamentos();
   } catch (erro) {
-    mensagem.textContent = 'Erro: ' + erro.message;
+    tokenAdmin = '';
+    $('mensagem').textContent = 'Erro: ' + erro.message;
   } finally {
-    botao.disabled = false;
+    $('entrar').disabled = false;
   }
 });
 
-document.getElementById('sair').addEventListener('click', function() {
-  document.getElementById('painel').classList.add('hidden');
-  document.getElementById('login').classList.remove('hidden');
-  document.getElementById('password').value = '';
-  mensagem.textContent = 'Sessão terminada.';
+document.querySelectorAll('[data-tab]').forEach(botao => {
+  botao.addEventListener('click', () => mostrarAba(botao.dataset.tab));
 });
+function mostrarAba(aba) {
+  $('aba-alunos').classList.toggle('hidden', aba !== 'alunos');
+  $('aba-pagamentos').classList.toggle('hidden', aba !== 'pagamentos');
+}
+$('sair').addEventListener('click', () => {
+  tokenAdmin = '';
+  $('painel').classList.add('hidden');
+  $('login').classList.remove('hidden');
+  $('password').value = '';
+  $('mensagem').textContent = 'Sessão terminada.';
+});
+
+async function carregarAlunos() {
+  $('listaAlunos').innerHTML = '<tr><td colspan="3">A carregar...</td></tr>';
+  try {
+    estudantesCache = await pedidoSupabase('/rest/v1/students?select=id,full_name,contact,created_at&order=created_at.desc');
+    if (!estudantesCache.length) {
+      $('listaAlunos').innerHTML = '<tr><td colspan="3">Ainda não há estudantes registados.</td></tr>';
+    } else {
+      $('listaAlunos').innerHTML = estudantesCache.map(a => `<tr>
+        <td>${escapar(a.full_name)}</td><td>${escapar(a.contact || '—')}</td>
+        <td>${a.created_at ? new Date(a.created_at).toLocaleDateString('pt-MZ') : '—'}</td>
+      </tr>`).join('');
+    }
+    const atual = $('alunoPagamento').value;
+    $('alunoPagamento').innerHTML = '<option value="">Escolha o estudante</option>' +
+      estudantesCache.map(a => `<option value="${escapar(a.id)}">${escapar(a.full_name)}</option>`).join('');
+    if (atual) $('alunoPagamento').value = atual;
+  } catch (erro) {
+    $('listaAlunos').innerHTML = `<tr><td colspan="3">${escapar(erro.message)}</td></tr>`;
+  }
+}
+$('guardarAluno').addEventListener('click', async () => {
+  const full_name = $('nomeAluno').value.trim();
+  const contact = $('contactoAluno').value.trim();
+  if (!full_name) { $('msgAluno').textContent = 'Escreva o nome completo do estudante.'; return; }
+  $('guardarAluno').disabled = true;
+  $('msgAluno').textContent = 'A guardar...';
+  try {
+    await pedidoSupabase('/rest/v1/students', {
+      method:'POST',
+      headers:{'Prefer':'return=minimal'},
+      body:JSON.stringify({full_name,contact:contact || null})
+    });
+    $('nomeAluno').value = '';
+    $('contactoAluno').value = '';
+    $('msgAluno').textContent = 'Estudante registado com sucesso.';
+    await carregarAlunos();
+  } catch (erro) { $('msgAluno').textContent = 'Erro: ' + erro.message; }
+  finally { $('guardarAluno').disabled = false; }
+});
+$('atualizarAlunos').addEventListener('click', carregarAlunos);
+
+async function carregarPagamentos() {
+  $('listaPagamentos').innerHTML = '<tr><td colspan="6">A carregar...</td></tr>';
+  try {
+    const pagamentos = await pedidoSupabase('/rest/v1/payments?select=id,student_id,method,amount,transaction_ref,status,created_at,students(full_name)&order=created_at.desc');
+    if (!pagamentos.length) {
+      $('listaPagamentos').innerHTML = '<tr><td colspan="6">Ainda não há pagamentos registados.</td></tr>';
+      return;
+    }
+    $('listaPagamentos').innerHTML = pagamentos.map(p => {
+      const nome = p.students && p.students.full_name ? p.students.full_name : 'Estudante';
+      const estado = p.status === 'confirmed' ? 'Confirmado' : p.status === 'rejected' ? 'Rejeitado' : 'Pendente';
+      const classe = p.status === 'confirmed' ? 'confirmed' : p.status === 'rejected' ? 'rejected' : 'pending';
+      const acoes = p.status === 'pending'
+        ? `<button class="small" type="button" data-confirmar="${escapar(p.id)}">Confirmar</button><button class="small danger" type="button" data-rejeitar="${escapar(p.id)}">Rejeitar</button>`
+        : '—';
+      return `<tr><td>${escapar(nome)}</td><td>${Number(p.amount).toFixed(2)} MT</td>
+        <td>${escapar(p.method)}</td><td>${escapar(p.transaction_ref || '—')}</td>
+        <td class="status ${classe}">${estado}</td><td>${acoes}</td></tr>`;
+    }).join('');
+    $('listaPagamentos').querySelectorAll('[data-confirmar]').forEach(b => b.addEventListener('click', () => alterarEstadoPagamento(b.dataset.confirmar,'confirmed')));
+    $('listaPagamentos').querySelectorAll('[data-rejeitar]').forEach(b => b.addEventListener('click', () => alterarEstadoPagamento(b.dataset.rejeitar,'rejected')));
+  } catch (erro) {
+    $('listaPagamentos').innerHTML = `<tr><td colspan="6">${escapar(erro.message)}</td></tr>`;
+  }
+}
+async function alterarEstadoPagamento(id, status) {
+  const pergunta = status === 'confirmed' ? 'Confirmar este pagamento?' : 'Rejeitar este pagamento?';
+  if (!confirm(pergunta)) return;
+  try {
+    const campos = status === 'confirmed'
+      ? {status, confirmed_at:new Date().toISOString()}
+      : {status};
+    await pedidoSupabase('/rest/v1/payments?id=eq.' + encodeURIComponent(id), {
+      method:'PATCH',
+      headers:{'Prefer':'return=minimal'},
+      body:JSON.stringify(campos)
+    });
+    await carregarPagamentos();
+  } catch (erro) { alert('Não foi possível atualizar: ' + erro.message); }
+}
+$('guardarPagamento').addEventListener('click', async () => {
+  const student_id = $('alunoPagamento').value;
+  const method = $('metodoPagamento').value;
+  const amount = Number($('valorPagamento').value);
+  const transaction_ref = $('referenciaPagamento').value.trim();
+  if (!student_id) { $('msgPagamento').textContent = 'Escolha um estudante.'; return; }
+  if (!Number.isFinite(amount) || amount <= 0) { $('msgPagamento').textContent = 'Introduza um valor válido, maior que zero.'; return; }
+  $('guardarPagamento').disabled = true;
+  $('msgPagamento').textContent = 'A registar...';
+  try {
+    await pedidoSupabase('/rest/v1/payments', {
+      method:'POST',
+      headers:{'Prefer':'return=minimal'},
+      body:JSON.stringify({student_id,method,amount,transaction_ref:transaction_ref || null,status:'pending'})
+    });
+    $('valorPagamento').value = '';
+    $('referenciaPagamento').value = '';
+    $('msgPagamento').textContent = 'Pagamento registado como pendente.';
+    await carregarPagamentos();
+  } catch (erro) { $('msgPagamento').textContent = 'Erro: ' + erro.message; }
+  finally { $('guardarPagamento').disabled = false; }
+});
+$('atualizarPagamentos').addEventListener('click', carregarPagamentos);
 </script>
 </body>
 </html>
