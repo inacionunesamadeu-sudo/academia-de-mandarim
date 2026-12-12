@@ -1838,7 +1838,8 @@ function mostrarGrupos() {
         `;
     });
 }
-function abrirAula(numero) {
+
+async function abrirAula(numero) {
 
     let concluidas = JSON.parse(
         localStorage.getItem("aulasConcluidas") || "[]"
@@ -1849,6 +1850,45 @@ function abrirAula(numero) {
         alert("🔒 Primeiro deves concluir a aula " + (numero - 1) + "!");
         mostrarGrupos();
         return;
+    }
+
+    // Protecção das aulas pagas: grupos 4 a 35
+    if (numero >= 4) {
+        let codigo = localStorage.getItem("licencaMandarimCodigo");
+
+        if (!codigo) {
+            codigo = prompt("Introduz o teu código de licença:");
+            if (!codigo) return;
+        }
+
+        try {
+            const resposta = await fetch(
+                "https://mkljqycftcboswqkhlrx.supabase.co/functions/v1/ativar-licenca-",
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "apikey": "sb_publishable_YdnhRvBGS8oqLAcBXyroEg_PhnjAsV5",
+                        "Authorization": "Bearer sb_publishable_YdnhRvBGS8oqLAcBXyroEg_PhnjAsV5"
+                    },
+                    body: JSON.stringify({ codigo: codigo.trim() })
+                }
+            );
+
+            const resultado = await resposta.json();
+
+            if (!resposta.ok || !resultado.sucesso) {
+                localStorage.removeItem("licencaMandarimCodigo");
+                alert(resultado.erro || "Licença não válida.");
+                return;
+            }
+
+            localStorage.setItem("licencaMandarimCodigo", codigo.trim());
+
+        } catch (erro) {
+            alert("É necessária ligação à Internet para validar esta licença.");
+            return;
+        }
     }
 
     esconderTodas();
@@ -1884,6 +1924,7 @@ function abrirAula(numero) {
 
     window.scrollTo(0, 0);
 }
+
 
 function fecharAula() {
     document.getElementById("conteudo-aula").style.display = "none";
