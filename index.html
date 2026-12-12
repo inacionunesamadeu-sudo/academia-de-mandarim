@@ -1871,7 +1871,14 @@ async function abrirAula(numero) {
                         "apikey": "sb_publishable_YdnhRvBGS8oqLAcBXyroEg_PhnjAsV5",
                         "Authorization": "Bearer sb_publishable_YdnhRvBGS8oqLAcBXyroEg_PhnjAsV5"
                     },
-                    body: JSON.stringify({ codigo: codigo.trim() })
+                     body: JSON.stringify({
+    codigo: codigo.trim(),
+    device_id: localStorage.getItem("mandarim_device_id") || (() => {
+        const id = "telefone-" + Date.now() + "-" + Math.random().toString(36).slice(2);
+        localStorage.setItem("mandarim_device_id", id);
+        return id;
+    })()
+})
                 }
             );
 
@@ -1881,7 +1888,7 @@ async function abrirAula(numero) {
                 localStorage.removeItem("licencaMandarimCodigo");
                 alert(resultado.erro || "Licença não válida.");
                 return;
-            }
+            } 
 
             localStorage.setItem("licencaMandarimCodigo", codigo.trim());
 
