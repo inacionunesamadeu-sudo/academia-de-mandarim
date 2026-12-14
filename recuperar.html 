@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Recuperar licença</title>
+<style>
+body{font-family:Arial,sans-serif;background:#063b83;margin:0;padding:20px;color:#222}
+.caixa{max-width:420px;margin:45px auto;background:white;padding:25px;border-radius:15px}
+h2{text-align:center;color:#063b83}
+p{text-align:center}
+input,button{box-sizing:border-box;width:100%;padding:14px;margin:9px 0;border-radius:8px;font-size:16px}
+input{border:1px solid #ccc}
+button{background:#0878df;color:white;border:0;font-weight:bold}
+#resultado{margin-top:15px;overflow-wrap:anywhere;text-align:center}
+</style>
+</head>
+<body>
+<div class="caixa">
+<h2>Recuperar licença</h2>
+<p>Introduza os dados usados no pagamento.</p>
+
+<input id="telefone" type="tel" placeholder="Número de telefone">
+<input id="referencia" type="text" placeholder="Referência da transação">
+
+<button id="botao" onclick="recuperar()">Recuperar código</button>
+<div id="resultado"></div>
+</div>
+
+<script>
+const SUPABASE_URL = "https://mkljqycftcboswqkhlrx.supabase.co";
+const SUPABASE_ANON_KEY = "COLOQUE_AQUI_A_CHAVE_ANON_PUBLIC";
+
+async function recuperar(){
+ const telefone=document.getElementById("telefone").value.trim();
+ const referencia=document.getElementById("referencia").value.trim();
+ const resultado=document.getElementById("resultado");
+ const botao=document.getElementById("botao");
+
+ if(!telefone || !referencia){
+  resultado.textContent="Preencha o telefone e a referência.";
+  return;
+ }
+
+ botao.disabled=true;
+ resultado.textContent="A verificar os dados...";
+
+ try{
+  const resposta=await fetch(SUPABASE_URL+"/functions/v1/recuperar-licenca",{
+   method:"POST",
+   headers:{
+    "Content-Type":"application/json",
+    "apikey":SUPABASE_ANON_KEY,
+    "Authorization":"Bearer "+SUPABASE_ANON_KEY
+   },
+   body:JSON.stringify({
+    phone:telefone,
+    transaction_ref:referencia
+   })
+  });
+
+  const dados=await resposta.json();
+
+  if(!resposta.ok || !dados.success){
+   throw new Error(dados.error || "Não foi possível recuperar a licença.");
+  }
+
+  resultado.innerHTML="";
+  const mensagem=document.createElement("p");
+  mensagem.textContent="Código da licença:";
+  const codigo=document.createElement("strong");
+  codigo.textContent=dados.license_code;
+  const copiar=document.createElement("button");
+  copiar.textContent="Copiar código";
+  copiar.onclick=()=>navigator.clipboard.writeText(dados.license_code)
+   .then(()=>alert("Código copiado."))
+   .catch(()=>alert("Não foi possível copiar."));
+  resultado.append(mensagem,codigo,copiar);
+
+ }catch(erro){
+  resultado.textContent=erro.message;
+ }finally{
+  botao.disabled=false;
+ }
+}
+</script>
+</body>
+</html>
