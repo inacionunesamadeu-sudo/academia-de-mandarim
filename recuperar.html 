@@ -29,7 +29,7 @@ button{background:#0878df;color:white;border:0;font-weight:bold}
 
 <script>
 const SUPABASE_URL = "https://mkljqycftcboswqkhlrx.supabase.co";
-const SUPABASE_ANON_KEY = "COLOQUE_AQUI_A_CHAVE_ANON_PUBLIC";
+const SUPABASE_ANON_KEY = "sb_publishable_YdnhRvBGS8oqLAcBXyroEg_PhnjAsV5";
 
 async function recuperar(){
  const telefone=document.getElementById("telefone").value.trim();
@@ -51,7 +51,7 @@ async function recuperar(){
    headers:{
     "Content-Type":"application/json",
     "apikey":SUPABASE_ANON_KEY,
-    "Authorization":"Bearer "+SUPABASE_ANON_KEY
+    "
    },
    body:JSON.stringify({
     phone:telefone,
