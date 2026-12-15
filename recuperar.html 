@@ -47,20 +47,15 @@ async function recuperar(){
 
  try{
   const resposta=await fetch(SUPABASE_URL+"/functions/v1/recuperar-licenca",{
-   method:"POST",
-   headers:{
-    "Content-Type":"application/json",
+    method:"POST",
     headers:{
- "Content-Type":"application/json",
- "apikey":SUPABASE_ANON_KEY
-},
-   },
-   body:JSON.stringify({
-    phone:telefone,
-    transaction_ref:referencia
-   })
+      "Content-Type":"text/plain;charset=UTF-8"
+    },
+    body:JSON.stringify({
+      phone:telefone,
+      transaction_ref:referencia
+    })
   });
-
   const dados=await resposta.json();
 
   if(!resposta.ok || !dados.success){
